@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de chegadas</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f4f3ef;
+    color: #2c2c2a;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 480px; margin: 0 auto; }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #6b6a64;
+    margin: 0 0 20px;
+  }
+  .date-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+  .date-row input[type="date"] {
+    font-size: 15px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #d8d6cd;
+    background: #fff;
+    flex: 1;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #e4e2d9;
+    border-radius: 12px;
+    padding: 8px;
+    margin-bottom: 24px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 8px;
+    border-bottom: 1px solid #f0efe9;
+  }
+  .row:last-child { border-bottom: none; }
+  .name { font-size: 15px; font-weight: 500; }
+  .time-display {
+    font-size: 15px;
+    font-weight: 500;
+    color: #1d7a56;
+    min-width: 70px;
+    text-align: right;
+  }
+  .time-display.empty { color: #b3b1a7; font-weight: 400; }
+  .actions { display: flex; gap: 6px; align-items: center; }
+  button {
+    font-size: 13px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid #d8d6cd;
+    background: #fafaf7;
+    cursor: pointer;
+    color: #2c2c2a;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-marcar {
+    background: #1d7a56;
+    border-color: #1d7a56;
+    color: #fff;
+    font-weight: 500;
+  }
+  .btn-limpar {
+    background: transparent;
+    border: none;
+    color: #b3b1a7;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  input[type="time"] {
+    font-size: 14px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    border: 1px solid #d8d6cd;
+    width: 90px;
+  }
+  h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 10px;
+    color: #4a4a46;
+  }
+  .historico-item {
+    padding: 10px 8px;
+    border-bottom: 1px solid #f0efe9;
+    font-size: 14px;
+  }
+  .historico-item:last-child { border-bottom: none; }
+  .historico-data { font-weight: 500; margin-bottom: 4px; }
+  .historico-linha { color: #6b6a64; font-size: 13px; }
+  .status {
+    text-align: center;
+    font-size: 12px;
+    color: #b3b1a7;
+    margin-top: -12px;
+    margin-bottom: 16px;
+    height: 14px;
+  }
+  .vazio { font-size: 13px; color: #b3b1a7; padding: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Registro de chegadas</h1>
+  <p class="subtitle">Anote o horário que cada uma chegou</p>
+
+  <div class="date-row">
+    <input type="date" id="dataAtual">
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="card" id="listaDia"></div>
+
+  <h2>Histórico</h2>
+  <div class="card" id="historico"><div class="vazio">Carregando...</div></div>
+</div>
+
+<script>
+const NOMES = ["Ana", "Keth", "Isabelly", "Iohanni", "Vitória"];
+const dataInput = document.getElementById("dataAtual");
+const listaDia = document.getElementById("listaDia");
+const historico = document.getElementById("historico");
+const statusEl = document.getElementById("status");
+
+function hojeStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function horaAgora() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+}
+function chaveDia(data) { return "chegadas:" + data; }
+function formataDataBR(iso) {
+  const [a,m,d] = iso.split("-");
+  return d + "/" + m + "/" + a;
+}
+function mostraStatus(msg) {
+  statusEl.textContent = msg;
+  setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ""; }, 1500);
+}
+
+async function getRegistroDia(data) {
+  try {
+    const v = localStorage.getItem(chaveDia(data));
+    return v ? JSON.parse(v) : {};
+  } catch (e) {
+    return {};
+  }
+}
+async function salvaRegistroDia(data, registro) {
+  try {
+    localStorage.setItem(chaveDia(data), JSON.stringify(registro));
+  } catch (e) {
+    mostraStatus("Erro ao salvar");
+  }
+}
+
+async function renderDia() {
+  const data = dataInput.value;
+  const registro = await getRegistroDia(data);
+  listaDia.innerHTML = "";
+  NOMES.forEach(nome => {
+    const hora = registro[nome] || "";
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `
+      <div class="name">${nome}</div>
+      <div class="actions">
+        <input type="time" value="${hora}" data-nome="${nome}">
+        <button class="btn-marcar" data-nome="${nome}">Agora</button>
+        <button class="btn-limpar" data-nome="${nome}" title="Limpar">×</button>
+      </div>
+    `;
+    listaDia.appendChild(row);
+  });
+
+  listaDia.querySelectorAll(".btn-marcar").forEach(btn => {
+    btn.onclick = async () => {
+      const nome = btn.dataset.nome;
+      const reg = await getRegistroDia(data);
+      reg[nome] = horaAgora();
+      await salvaRegistroDia(data, reg);
+      mostraStatus(nome + " marcada(o)");
+      renderDia();
+      renderHistorico();
+    };
+  });
+  listaDia.querySelectorAll(".btn-limpar").forEach(btn => {
+    btn.onclick = async () => {
+      const nome = btn.dataset.nome;
+      const reg = await getRegistroDia(data);
+      delete reg[nome];
+      await salvaRegistroDia(data, reg);
+      renderDia();
+      renderHistorico();
+    };
+  });
+  listaDia.querySelectorAll('input[type="time"]').forEach(inp => {
+    inp.onchange = async () => {
+      const nome = inp.dataset.nome;
+      const reg = await getRegistroDia(data);
+      if (inp.value) reg[nome] = inp.value; else delete reg[nome];
+      await salvaRegistroDia(data, reg);
+      mostraStatus("Horário atualizado");
+      renderHistorico();
+    };
+  });
+}
+
+async function renderHistorico() {
+  let keys = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf("chegadas:") === 0) keys.push(k);
+    }
+  } catch (e) {
+    keys = [];
+  }
+  keys.sort().reverse();
+  const diasParaMostrar = keys.slice(0, 14);
+  if (diasParaMostrar.length === 0) {
+    historico.innerHTML = '<div class="vazio">Nenhum registro ainda.</div>';
+    return;
+  }
+  historico.innerHTML = "";
+  for (const key of diasParaMostrar) {
+    const data = key.replace("chegadas:", "");
+    const reg = await getRegistroDia(data);
+    const nomesComHora = NOMES.filter(n => reg[n]);
+    if (nomesComHora.length === 0) continue;
+    const div = document.createElement("div");
+    div.className = "historico-item";
+    div.innerHTML = `
+      <div class="historico-data">${formataDataBR(data)}</div>
+      <div class="historico-linha">${nomesComHora.map(n => n + ": " + reg[n]).join(" · ")}</div>
+    `;
+    historico.appendChild(div);
+  }
+  if (!historico.innerHTML) {
+    historico.innerHTML = '<div class="vazio">Nenhum registro ainda.</div>';
+  }
+}
+
+dataInput.value = hojeStr();
+dataInput.onchange = renderDia;
+renderDia();
+renderHistorico();
+</script>
+</body>
+</html>
